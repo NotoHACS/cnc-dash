@@ -8,6 +8,8 @@ public class Machine
 
     public string DisplayName { get; set; } = default!;
 
+    public DateTime? LastSeenAtUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public MachineConfig? Config { get; set; }
