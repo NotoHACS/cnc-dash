@@ -30,7 +30,7 @@ public class LivenessAlertService : BackgroundService
         _http = http;
         _logger = logger;
         _baseUrl = (cfg["Ntfy:BaseUrl"] ?? "https://ntfy.fehustn.cc").TrimEnd('/');
-        _topic = (cfg["Ntfy:AlertTopic"] ?? "cnc-alters").Trim('/');
+        _topic = (cfg["Ntfy:AlertTopic"] ?? "cnc-alerts").Trim('/');
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
