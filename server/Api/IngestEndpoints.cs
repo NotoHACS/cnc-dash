@@ -173,6 +173,11 @@ public static class IngestEndpoints
                 return Results.Unauthorized();
             }
 
+            // stamp liveness even on 0-sample batches — they still mean alive
+            var nowUtc = DateTime.UtcNow;
+            machine.LastSeenAtUtc = nowUtc;
+            await db.SaveChangesAsync();
+
             IngestBatch? batch;
             try
             {

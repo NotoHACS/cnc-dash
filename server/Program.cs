@@ -87,6 +87,7 @@ using (var scope = app.Services.CreateScope())
     await EnsureColumnAsync(sqconn, "ShiftHistories", "Program", "TEXT NULL");
     await EnsureColumnAsync(sqconn, "ShiftHistories", "FirstCycleStartUtc", "TEXT NULL");
     await EnsureColumnAsync(sqconn, "ShiftHistories", "LastCycleEndUtc", "TEXT NULL");
+    await EnsureColumnAsync(sqconn, "Machines", "LastSeenAtUtc", "TEXT NULL");
 
     // ShiftHistories table: EnsureCreated only builds fresh DBs; create if absent
     await db.Database.ExecuteSqlRawAsync(@"CREATE TABLE IF NOT EXISTS ""ShiftHistories"" (
@@ -247,6 +248,29 @@ static string FmtLocal(DateTime utc, TimeZoneInfo tz)
     var l = TimeZoneInfo.ConvertTimeFromUtc(utc, tz);
     return l.ToString("ddd MMM dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 }
+
+// liveness: is the box pushing data within the last 15 minutes?
+app.MapGet("/api/liveness/{machineId}", async (string machineId, CncDash.Server.Data.CncDbContext db) =>
+{
+    var m = await db.Machines.AsNoTracking().FirstOrDefaultAsync(x => x.Id == machineId);
+    if (m is null) return Results.NotFound();
+    var lastSample = await db.Samples.AsNoTracking()
+        .Where(s => s.MachineId == machineId)
+        .MaxAsync(s => (DateTime?)s.TsUtc);
+    var anchor = m.LastSeenAtUtc ?? lastSample;
+    if (anchor is null)
+        return Results.Ok(new { alive = (bool?)null, lastSampleUtc = (DateTime?)null, lastSeenUtc = (DateTime?)null, staleMinutes = (int?)null, reason = "never reported" });
+    var staleMin = (DateTime.UtcNow - anchor.Value).TotalMinutes;
+    var alive = staleMin < 15.0;
+    return Results.Ok(new
+    {
+        alive,
+        lastSampleUtc = lastSample,
+        lastSeenUtc = m.LastSeenAtUtc,
+        staleMinutes = (int)Math.Round(staleMin),
+        reason = alive ? "ok" : "stale: no accepted ingest in " + (int)Math.Round(staleMin) + " minutes",
+    });
+});
 
 app.MapRazorPages();
 
