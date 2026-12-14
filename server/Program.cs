@@ -23,6 +23,8 @@ builder.Services.AddHttpClient("alarmfeed");
 builder.Services.AddSingleton<AlarmFeedService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<AlarmFeedService>());
 builder.Services.AddSingleton<ShiftHistoryService>();
+builder.Services.AddHttpClient();
+builder.Services.AddHostedService<LivenessAlertService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ShiftHistoryService>());
 
 builder.Services
