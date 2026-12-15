@@ -48,6 +48,25 @@ public class LivenessAlertService : BackgroundService
 
     private async Task TickAsync(CancellationToken ct)
     {
+        // sentinel pause: if /opt/cncdash/data/alerts.disabled exists and the
+        // parsed expiry is in the future, skip alerting. Expired files self-clean.
+        var sentinel = "/opt/cncdash/data/alerts.disabled";
+        try
+        {
+            if (File.Exists(sentinel))
+            {
+                var txt = File.ReadAllText(sentinel).Trim();
+                if (DateTime.TryParse(txt, null, System.Globalization.DateTimeStyles.AdjustToUniversal, out var expiry)
+                    && expiry > DateTime.UtcNow)
+                {
+                    _logger.LogInformation("liveness alerts paused until {Expiry}", expiry);
+                    return;
+                }
+                File.Delete(sentinel);
+            }
+        }
+        catch { }
+
         using var scope = _sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CncDbContext>();
 
